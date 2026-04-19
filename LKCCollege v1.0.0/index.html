@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 LKC Course 報名與管理系統</title>
+    <style>
+        :root {
+            --nav-bg: #111d27;
+            --accent-blue: #3498db;
+            --accent-orange: #f39c12;
+            --accent-admin: #2980b9;
+            --accent-red: #e74c3c;
+        }
+
+        body { 
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0; background-color: #f4f7f6; color: #2c3e50; 
+        }
+
+        nav {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 5%; height: 80px; background: var(--nav-bg);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); position: fixed;
+            top: 0; width: 100%; box-sizing: border-box; z-index: 1000;
+        }
+
+        .logo { font-size: 22px; font-weight: 800; color: white; }
+
+        .login-section { display: flex; gap: 10px; align-items: center; }
+        .login-section input {
+            padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.1); color: white; width: 100px; font-size: 14px;
+        }
+
+        #captcha-display {
+            background: #ecf0f1; color: #2c3e50; padding: 8px 10px;
+            border-radius: 6px; font-weight: bold; cursor: pointer; min-width: 60px; text-align: center;
+        }
+
+        .btn-login {
+            padding: 10px 18px; background-color: var(--accent-blue);
+            color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;
+        }
+
+        /* 按鈕樣式組 */
+        .admin-controls { display: none; gap: 10px; }
+        .nav-btn {
+            padding: 12px 24px; color: white; text-decoration: none;
+            border-radius: 50px; font-weight: bold; font-size: 14px; border: none; cursor: pointer;
+        }
+
+        #enter-course-btn { background: var(--accent-orange); display: none; animation: pulse 2s infinite; }
+        #admin-response-btn { background: var(--accent-admin); }
+        #admin-lock-btn { background: var(--accent-red); }
+
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+
+        .main-container { max-width: 800px; margin: 160px auto 40px; padding: 20px; text-align: center; }
+        .welcome-card { background: white; padding: 50px 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        
+        /* 停用模式樣式 */
+        #lock-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 9999; justify-content: center; align-items: center; flex-direction: column;
+        }
+
+        footer { margin-top: 40px; color: #95a5a6; font-size: 0.9em; }
+
+        @media (max-width: 768px) {
+            nav { height: auto; padding: 15px; flex-direction: column; position: relative; }
+            .login-section { flex-wrap: wrap; justify-content: center; }
+            .admin-controls { flex-direction: column; width: 100%; align-items: center; }
+            .main-container { margin-top: 40px; }
+        }
+    </style>
+</head>
+<body onload="initSystem()">
+
+    <div id="lock-screen">
+        <h1 style="color: #e74c3c; font-size: 3em;">⚠️ 系統已關閉</h1>
+        <p style="font-size: 1.2em; color: #7f8c8d;">目前的報名時段已結束，或網站正在維護中。</p>
+        <p>如有疑問，請聯繫管理員 +852 6674 9732</p>
+        <button onclick="checkAdminBackdoor()" style="margin-top: 50px; opacity: 0.1; background: none; border: none;">Admin</button>
+    </div>
+
+    <nav>
+        <div class="logo">LKC Course</div>
+        
+        <div class="login-section" id="auth-area">
+            <input type="text" id="username" placeholder="帳號">
+            <input type="password" id="password" placeholder="密碼">
+            <div id="captcha-display" onclick="generateCaptcha()"></div>
+            <input type="text" id="captcha-input" placeholder="驗證碼" style="width: 60px;">
+            <button class="btn-login" onclick="handleLogin()">登錄</button>
+        </div>
+
+        <div class="admin-controls" id="admin-area">
+            <button class="nav-btn" id="admin-lock-btn" onclick="setExpiryTime()">設定停用時間 ⏳</button>
+            <a href="https://docs.google.com/forms/d/170-gaNK09Bs5rojdBO8XT8olM0EN2u1-BOR5NGXKFpk/edit#responses" class="nav-btn" id="admin-response-btn" target="_blank">查看報名回覆 📊</a>
+        </div>
+
+        <a href="https://forms.gle/imN8NNKGf4Sv2Gyb7" class="nav-btn" id="enter-course-btn" target="_blank">2026LKCCourse報名 ➜</a>
+    </nav>
+
+    <div class="main-container">
+        <div class="welcome-card">
+            <h1 id="title-text">2026 LKC 課程系統</h1>
+            <p id="status-msg" style="color: #7f8c8d; font-size: 1.1em;">歡迎訪問。請於右上角登錄以開啟權限。</p>
+        </div>
+        <footer>
+            忘記密碼？請聯繫管理員 WhatsApp：<span style="color: #2c3e50; font-weight: bold;">+852 6674 9732</span><br>
+            或點擊 <a href="https://whatsapp.com/dl/" target="_blank" style="color:#27ae60; font-weight:bold; text-decoration:none;">自動連接 WhatsApp</a>
+        </footer>
+    </div>
+
+    <script>
+        let currentUser, currentPass, expiryTime;
+        const ADMIN_INFO = { user: "lkcadmin", pass: "supersecret99" };
+        let currentCaptcha = "";
+
+        function initSystem() {
+            // 讀取永久儲存的帳密
+            currentUser = localStorage.getItem('lkc_user') || "test2026";
+            currentPass = localStorage.getItem('lkc_pass') || "testerlkc";
+            
+            // 讀取停用時間
+            expiryTime = localStorage.getItem('lkc_expiry');
+            
+            checkExpiry();
+            generateCaptcha();
+        }
+
+        // 檢查是否超過停用時間
+        function checkExpiry() {
+            if (expiryTime) {
+                const now = new Date().getTime();
+                if (now > parseInt(expiryTime)) {
+                    document.getElementById('lock-screen').style.display = 'flex';
+                }
+            }
+        }
+
+        function generateCaptcha() {
+            const chars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+            let result = "";
+            for (let i = 0; i < 5; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
+            currentCaptcha = result;
+            document.getElementById('captcha-display').innerText = result;
+        }
+
+        function handleLogin() {
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            const c = document.getElementById('captcha-input').value.toUpperCase();
+
+            if (c !== currentCaptcha) { alert("驗證碼錯誤！"); generateCaptcha(); return; }
+
+            if (u === ADMIN_INFO.user && p === ADMIN_INFO.pass) {
+                // 進入管理員模式
+                document.getElementById('auth-area').style.display = 'none';
+                document.getElementById('admin-area').style.display = 'flex';
+                document.getElementById('title-text').innerText = "管理員權限已開啟";
+                document.getElementById('status-msg').innerText = "您可以設定停用時間、修改帳密或查看回覆。";
+                
+                // 詢問是否修改帳密
+                setTimeout(() => {
+                    if(confirm("是否要更改使用者帳號密碼？")) {
+                        let newUser = prompt("新帳號:", currentUser);
+                        let newPass = prompt("新密碼:", currentPass);
+                        if(newUser && newPass) {
+                            localStorage.setItem('lkc_user', newUser);
+                            localStorage.setItem('lkc_pass', newPass);
+                            alert("帳密已永久更新！");
+                            location.reload();
+                        }
+                    }
+                }, 1000);
+                return;
+            }
+
+            if (u === currentUser && p === currentPass) {
+                document.getElementById('auth-area').style.display = 'none';
+                document.getElementById('enter-course-btn').style.display = 'inline-block';
+                document.getElementById('title-text').innerText = "驗證成功";
+                document.getElementById('status-msg').innerText = "請點擊右上角橘色按鈕進行報名。";
+            } else {
+                if(confirm("帳密錯誤！是否聯繫管理員 WhatsApp？")) window.open("https://whatsapp.com/dl/", '_blank');
+                generateCaptcha();
+            }
+        }
+
+        // 管理員設定停用時間
+        function setExpiryTime() {
+            let input = prompt("請設定網站停止運作的時間\n格式範例：2026-12-31 23:59\n(輸入 'clear' 可取消限制)", "");
+            
+            if (!input) return;
+
+            if (input.toLowerCase() === 'clear') {
+                localStorage.removeItem('lkc_expiry');
+                alert("已取消時間限制！");
+                location.reload();
+                return;
+            }
+
+            const targetDate = new Date(input).getTime();
+            if (isNaN(targetDate)) {
+                alert("時間格式錯誤！請依照範例格式輸入。");
+            } else {
+                localStorage.setItem('lkc_expiry', targetDate);
+                alert("設定成功！網站將於 " + input + " 自動停用。");
+                location.reload();
+            }
+        }
+
+        // 萬一管理員不小心把自己鎖住了，可以點擊鎖定畫面最下方的隱藏按鈕解除
+        function checkAdminBackdoor() {
+            let p = prompt("請輸入管理員解鎖密碼:");
+            if (p === ADMIN_INFO.pass) {
+                localStorage.removeItem('lkc_expiry');
+                alert("已從後門解鎖網站！");
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
